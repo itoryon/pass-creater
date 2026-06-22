@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Генератор паролей</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            overflow-x: hidden;
+        }
+
+        /* ── фон ────────────────────────────────────────────────── */
+        .bg-animation {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0; overflow: hidden; pointer-events: none;
+        }
+        .bg-animation .circle {
+            position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.4;
+            animation: float 20s infinite ease-in-out;
+        }
+        .bg-animation .circle:nth-child(1) { width:500px;height:500px;background:#6e8efb;top:-100px;left:-100px;animation-delay:0s; }
+        .bg-animation .circle:nth-child(2) { width:400px;height:400px;background:#a777e3;bottom:-100px;right:-100px;animation-delay:-7s; }
+        .bg-animation .circle:nth-child(3) { width:300px;height:300px;background:#f093fb;top:50%;left:50%;transform:translate(-50%,-50%);animation-delay:-14s; }
+        @keyframes float {
+            0%,100%{transform:translate(0,0) scale(1)} 25%{transform:translate(50px,-30px) scale(1.1)}
+            50%{transform:translate(-30px,50px) scale(0.9)} 75%{transform:translate(40px,20px) scale(1.05)}
+        }
+
+        /* ── контейнер ──────────────────────────────────────────── */
+        .container {
+            position: relative; z-index: 1;
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 24px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1);
+            width: 100%; max-width: 520px; padding: 40px;
+            animation: slideUp 0.6s ease-out;
+        }
+        @keyframes slideUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+        h1 {
+            color: #fff; font-size: 1.8rem; font-weight: 700;
+            text-align: center; margin-bottom: 28px;
+            display: flex; align-items: center; justify-content: center; gap: 12px;
+        }
+        h1 i { background:linear-gradient(135deg,#6e8efb,#a777e3);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text; }
+
+        /* ── поле пароля ────────────────────────────────────────── */
+        .password-display { position: relative; margin-bottom: 24px; }
+        #password {
+            width:100%; padding:18px 60px 18px 20px;
+            font-size:1.1rem; font-family:'Courier New',monospace;
+            border:2px solid rgba(255,255,255,0.1); border-radius:14px;
+            background:rgba(0,0,0,0.3); color:#fff;
+            text-align:center; letter-spacing:2px; font-weight:600;
+            transition:all 0.3s;
+        }
+        #password:focus { outline:none; border-color:rgba(110,142,251,0.5); box-shadow:0 0 20px rgba(110,142,251,0.2); }
+        .copy-btn {
+            position:absolute; right:8px; top:50%; transform:translateY(-50%);
+            background:linear-gradient(135deg,#6e8efb,#a777e3);
+            border:none; border-radius:10px; cursor:pointer; color:#fff;
+            font-size:1rem; width:42px; height:42px;
+            display:flex; align-items:center; justify-content:center;
+            transition:all 0.3s; box-shadow:0 4px 15px rgba(110,142,251,0.3);
+        }
+        .copy-btn:hover { transform:translateY(-50%) scale(1.1); box-shadow:0 6px 20px rgba(110,142,251,0.5); }
+
+        /* ── полоска надёжности ─────────────────────────────────── */
+        .strength-bar-wrap {
+            margin-bottom: 20px; background: rgba(0,0,0,0.2);
+            border-radius: 10px; overflow: hidden; height: 10px;
+        }
+        #strength-bar {
+            height: 100%; width: 0%; border-radius: 10px;
+            transition: width 0.5s ease, background 0.5s ease;
+            background: #ff6b6b;
+        }
+        .strength-info {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-top: 8px; font-size: 0.85rem;
+        }
+        #strength-text { font-weight:600; color:rgba(255,255,255,0.7); }
+        #crack-time { color:rgba(255,255,255,0.4); font-size:0.8rem; }
+
+        /* ── слайдер ────────────────────────────────────────────── */
+        .option { margin-bottom: 20px; }
+        .option > label { display:block; margin-bottom:8px; font-weight:600; color:rgba(255,255,255,0.8); font-size:0.95rem; }
+        input[type="range"] { width:100%; height:6px; -webkit-appearance:none; background:rgba(255,255,255,0.1); border-radius:10px; outline:none; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance:none; width:22px; height:22px; border-radius:50%;
+            background:linear-gradient(135deg,#6e8efb,#a777e3); cursor:pointer;
+            box-shadow:0 4px 12px rgba(110,142,251,0.4); transition:all 0.2s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { transform:scale(1.2); }
+        .length-value {
+            text-align:center; font-weight:700; font-size:1.4rem; margin-top:8px;
+            background:linear-gradient(135deg,#6e8efb,#a777e3);
+            -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+        }
+
+        /* ── чекбоксы ──────────────────────────────────────────── */
+        .checkbox-group { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+        .checkbox-item {
+            display:flex; align-items:center; gap:6px;
+            background:rgba(255,255,255,0.05); padding:10px 16px;
+            border-radius:12px; border:1px solid rgba(255,255,255,0.08);
+            cursor:pointer; transition:all 0.3s; user-select:none;
+        }
+        .checkbox-item:hover { background:rgba(255,255,255,0.1); border-color:rgba(110,142,251,0.3); }
+        .checkbox-item input {
+            display: block;
+            width: 18px;
+            height: 18px;
+            min-width: 18px;
+            accent-color: #6e8efb;
+            cursor: pointer;
+            -webkit-appearance: auto;
+            appearance: auto;
+        }
+        .checkbox-item label { color:rgba(255,255,255,0.7); font-weight:500; cursor:pointer; transition:all 0.3s; flex:1; }
+        .checkbox-item input:checked + label { color:#fff; }
+        .checkbox-item:has(input:checked) { background:rgba(110,142,251,0.15); border-color:rgba(110,142,251,0.4); }
+
+        /* ── кнопки ─────────────────────────────────────────────── */
+        .buttons { display:flex; justify-content:center; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+        button {
+            padding:13px 22px; border:none; border-radius:14px;
+            font-size:0.95rem; font-weight:600; cursor:pointer;
+            transition:all 0.3s; display:flex; align-items:center; gap:8px;
+        }
+        #generate { background:linear-gradient(135deg,#6e8efb,#a777e3); color:#fff; flex:1; box-shadow:0 8px 25px rgba(110,142,251,0.3); }
+        #generate:hover { transform:translateY(-3px); box-shadow:0 12px 35px rgba(110,142,251,0.5); }
+        #reset { background:rgba(255,255,255,0.08); color:rgba(255,255,255,0.8); border:1px solid rgba(255,255,255,0.1); }
+        #reset:hover { background:rgba(255,255,255,0.15); color:#fff; transform:translateY(-2px); }
+
+        /* ── экспорт / импорт ───────────────────────────────────── */
+        .vault-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.08); }
+        .vault-title { color:rgba(255,255,255,0.5); font-size:0.8rem; text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; text-align:center; }
+        .vault-buttons { display:flex; gap:10px; }
+        .vault-btn {
+            flex:1; padding:12px; border-radius:12px; border:1px solid rgba(255,255,255,0.1);
+            background:rgba(255,255,255,0.05); color:rgba(255,255,255,0.7);
+            font-size:0.85rem; font-weight:600; cursor:pointer; transition:all 0.3s;
+            display:flex; align-items:center; justify-content:center; gap:6px;
+        }
+        .vault-btn:hover { background:rgba(255,255,255,0.12); color:#fff; transform:translateY(-2px); }
+        .vault-btn.export { border-color:rgba(110,142,251,0.3); }
+        .vault-btn.import { border-color:rgba(0,184,148,0.3); }
+
+        /* ── история ────────────────────────────────────────────── */
+        .history-section { margin-top:20px; padding-top:20px; border-top:1px solid rgba(255,255,255,0.08); }
+        .history-title { color:rgba(255,255,255,0.5); font-size:0.8rem; text-transform:uppercase; letter-spacing:1px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+        .history-clear { background:none; border:none; color:rgba(255,107,107,0.6); cursor:pointer; font-size:0.75rem; padding:4px 8px; border-radius:6px; transition:all 0.3s; }
+        .history-clear:hover { color:#ff6b6b; background:rgba(255,107,107,0.1); }
+        .history-list { display:flex; flex-direction:column; gap:6px; max-height:160px; overflow-y:auto; }
+        .history-list::-webkit-scrollbar { width:4px; }
+        .history-list::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.15); border-radius:4px; }
+        .history-item {
+            display:flex; align-items:center; justify-content:space-between; gap:8px;
+            padding:10px 14px; background:rgba(255,255,255,0.04);
+            border-radius:10px; border:1px solid rgba(255,255,255,0.05);
+            font-family:'Courier New',monospace; font-size:0.85rem;
+            color:rgba(255,255,255,0.7); transition:all 0.3s;
+        }
+        .history-item:hover { background:rgba(255,255,255,0.08); }
+        .history-pwd { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .history-copy { background:none; border:none; color:rgba(255,255,255,0.3); cursor:pointer; padding:4px; transition:all 0.3s; }
+        .history-copy:hover { color:#6e8efb; }
+        .history-empty { text-align:center; color:rgba(255,255,255,0.2); font-size:0.85rem; padding:16px; }
+
+        /* ── модалки ────────────────────────────────────────────── */
+        .modal-overlay {
+            position:fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.7); backdrop-filter:blur(8px);
+            z-index:100; display:none; justify-content:center; align-items:center;
+            padding:20px;
+        }
+        .modal-overlay.show { display:flex; }
+        .modal {
+            background:linear-gradient(135deg,#1a1a2e,#16213e);
+            border:1px solid rgba(255,255,255,0.1);
+            border-radius:20px; padding:32px; width:100%; max-width:520px;
+            max-height:85vh; overflow-y:auto;
+            animation: modalIn 0.3s ease-out;
+        }
+        @keyframes modalIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+        .modal h2 { color:#fff; font-size:1.3rem; margin-bottom:20px; display:flex; align-items:center; gap:10px; }
+        .modal-close { float:right; background:none; border:none; color:rgba(255,255,255,0.4); font-size:1.4rem; cursor:pointer; transition:color 0.3s; }
+        .modal-close:hover { color:#fff; }
+
+        /* ── токены ─────────────────────────────────────────────── */
+        .token-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; }
+        .token-box {
+            background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.08);
+            border-radius:12px; padding:12px;
+        }
+        .token-label { color:rgba(255,255,255,0.4); font-size:0.7rem; margin-bottom:6px; text-transform:uppercase; letter-spacing:1px; }
+        .token-value {
+            font-family:'Courier New',monospace; font-size:0.7rem;
+            color:#6e8efb; word-break:break-all; line-height:1.5;
+            user-select:all; cursor:text;
+        }
+        .token-warning {
+            background:rgba(255,193,7,0.1); border:1px solid rgba(255,193,7,0.3);
+            border-radius:12px; padding:14px; margin-bottom:20px;
+            color:#ffc107; font-size:0.85rem; line-height:1.5;
+        }
+        .token-warning i { margin-right:8px; }
+
+        /* ── файловые кнопки ────────────────────────────────────── */
+        .file-btns { display:flex; gap:10px; margin-top:16px; }
+        .file-btn {
+            flex:1; padding:14px; border-radius:12px; border:none;
+            font-size:0.9rem; font-weight:600; cursor:pointer;
+            display:flex; align-items:center; justify-content:center; gap:8px;
+            transition:all 0.3s;
+        }
+        .file-btn.download-lemp { background:linear-gradient(135deg,#6e8efb,#a777e3); color:#fff; }
+        .file-btn.download-plu { background:linear-gradient(135deg,#00b894,#00cec9); color:#fff; }
+        .file-btn:hover { transform:translateY(-2px); }
+
+        /* ── импорт ─────────────────────────────────────────────── */
+        .import-area {
+            background:rgba(0,0,0,0.2); border:2px dashed rgba(255,255,255,0.15);
+            border-radius:14px; padding:24px; text-align:center;
+            margin-bottom:16px; transition:all 0.3s; cursor:pointer;
+        }
+        .import-area:hover { border-color:rgba(0,184,148,0.4); background:rgba(0,184,148,0.05); }
+        .import-area.dragover { border-color:#00b894; background:rgba(0,184,148,0.1); }
+        .import-area i { font-size:2rem; color:rgba(255,255,255,0.2); margin-bottom:10px; }
+        .import-area p { color:rgba(255,255,255,0.5); font-size:0.9rem; }
+        .import-status { margin-top:12px; font-size:0.85rem; }
+        .import-status.ok { color:#00b894; }
+        .import-status.err { color:#ff6b6b; }
+
+        /* ── уведомление ────────────────────────────────────────── */
+        .toast {
+            position:fixed; top:30px; left:50%; transform:translateX(-50%) translateY(-20px);
+            background:linear-gradient(135deg,#00b894,#00cec9);
+            color:#fff; padding:14px 28px; border-radius:12px;
+            box-shadow:0 10px 30px rgba(0,184,148,0.4);
+            opacity:0; transition:all 0.4s; z-index:200;
+            font-weight:600; display:flex; align-items:center; gap:8px;
+            pointer-events:none;
+        }
+        .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+        .toast.error { background:linear-gradient(135deg,#ff6b6b,#ee5a24); box-shadow:0 10px 30px rgba(255,107,107,0.4); }
+
+        /* ── адаптив ───────────────────────────────────────────── */
+        @media(max-width:500px) {
+            .container { padding:24px 18px; }
+            h1 { font-size:1.3rem; }
+            .buttons { flex-direction:column; }
+            .checkbox-group { flex-direction:column; align-items:stretch; }
+            .checkbox-item { justify-content:center; }
+            .token-grid { grid-template-columns:1fr; }
+            .vault-buttons { flex-direction:column; }
+            .file-btns { flex-direction:column; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-animation">
+    <div class="circle"></div><div class="circle"></div><div class="circle"></div>
+</div>
+
+<div class="container">
+    <h1><i class="fas fa-shield-halved"></i> Генератор паролей</h1>
+
+    <div class="password-display">
+        <input type="text" id="password" readonly placeholder="Нажмите «Сгенерировать»">
+        <button class="copy-btn" id="copy" title="Скопировать"><i class="far fa-copy"></i></button>
+    </div>
+
+    <!-- полоска надёжности -->
+    <div class="strength-bar-wrap"><div id="strength-bar"></div></div>
+    <div class="strength-info">
+        <span id="strength-text">Надёжность: —</span>
+        <span id="crack-time"></span>
+    </div>
+
+    <div class="options">
+        <div class="option">
+            <label for="length">Длина пароля</label>
+            <input type="range" id="length" min="4" max="100" value="16">
+            <div class="length-value"><span id="length-value">16</span> символов</div>
+        </div>
+        <div class="option">
+            <label>Включить символы:</label>
+            <div class="checkbox-group">
+                <div class="checkbox-item"><input type="checkbox" id="uppercase" checked><label for="uppercase">A-Z</label></div>
+                <div class="checkbox-item"><input type="checkbox" id="lowercase" checked><label for="lowercase">a-z</label></div>
+                <div class="checkbox-item"><input type="checkbox" id="numbers" checked><label for="numbers">0-9</label></div>
+                <div class="checkbox-item"><input type="checkbox" id="symbols"><label for="symbols">!@#$</label></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="buttons">
+        <button id="generate"><i class="fas fa-bolt"></i> Сгенерировать</button>
+        <button id="reset"><i class="fas fa-rotate-left"></i> Сброс</button>
+    </div>
+
+    <!-- экспорт / импорт -->
+    <div class="vault-section">
+        <div class="vault-title">🔐 Хранилище</div>
+        <div class="vault-buttons">
+            <button class="vault-btn export" id="btn-export"><i class="fas fa-file-export"></i> Экспорт</button>
+            <button class="vault-btn import" id="btn-import"><i class="fas fa-file-import"></i> Импорт</button>
+        </div>
+    </div>
+
+    <!-- история -->
+    <div class="history-section">
+        <div class="history-title">
+            <span>📜 История сессии</span>
+            <button class="history-clear" id="history-clear">Очистить</button>
+        </div>
+        <div class="history-list" id="history-list">
+            <div class="history-empty">Пусто — сгенерируйте пароль</div>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"><i class="fas fa-check-circle"></i> <span id="toast-msg">Скопировано!</span></div>
+
+<!-- ═══ МОДАЛ: ЭКСПОРТ ═══ -->
+<div class="modal-overlay" id="modal-export">
+    <div class="modal">
+        <button class="modal-close" data-close>&times;</button>
+        <h2><i class="fas fa-lock" style="color:#6e8efb"></i> Экспорт паролей</h2>
+
+        <div id="export-step1">
+            <p style="color:rgba(255,255,255,0.6);margin-bottom:16px;font-size:0.9rem;">
+                Выберите способ защиты экспорта:
+            </p>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <button class="file-btn download-lemp" id="gen-tokens-btn" style="width:100%">
+                    <i class="fas fa-dice"></i> Сгенерировать токены
+                </button>
+                <button class="file-btn" id="use-custom-tokens-btn" style="width:100%;background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);">
+                    <i class="fas fa-key"></i> Ввести свои токены
+                </button>
+            </div>
+        </div>
+
+        <div id="export-step2" style="display:none;">
+            <div class="token-warning">
+                <i class="fas fa-exclamation-triangle"></i>
+                <strong>Сохраните эти токены!</strong> Без них расшифровать файл будет невозможно.
+                Порядок токенов имеет значение.
+            </div>
+            <div class="token-grid" id="token-grid"></div>
+            <div class="file-btns">
+                <button class="file-btn download-lemp" id="download-lemp-btn">
+                    <i class="fas fa-download"></i> Скачать .lemp
+                </button>
+                <button class="file-btn download-plu" id="download-plu-btn">
+                    <i class="fas fa-lock"></i> Зашифровать и скачать .plu
+                </button>
+            </div>
+        </div>
+
+        <div id="export-custom" style="display:none;">
+            <p style="color:rgba(255,255,255,0.6);margin-bottom:12px;font-size:0.85rem;">
+                Введите 8 токенов (каждый по 70 символов, через перенос строки):
+            </p>
+            <textarea id="custom-tokens-input" rows="8" style="
+                width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);
+                border-radius:12px;padding:14px;color:#fff;font-family:'Courier New',monospace;
+                font-size:0.8rem;resize:vertical;outline:none;
+            " placeholder="Токен 1 (70 символов)&#10;Токен 2 (70 символов)&#10;..."></textarea>
+            <button class="file-btn download-plu" id="encrypt-custom-btn" style="width:100%;margin-top:12px;">
+                <i class="fas fa-lock"></i> Зашифровать и скачать .plu
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ МОДАЛ: ИМПОРТ ═══ -->
+<div class="modal-overlay" id="modal-import">
+    <div class="modal">
+        <button class="modal-close" data-close>&times;</button>
+        <h2><i class="fas fa-unlock" style="color:#00b894"></i> Импорт паролей</h2>
+
+        <div id="import-lemp-area" class="import-area">
+            <i class="fas fa-key"></i>
+            <p>Перетащите файл <strong style="color:#6e8efb">.lemp</strong> сюда или нажмите</p>
+            <input type="file" id="lemp-file" accept=".lemp" style="display:none">
+            <div class="import-status" id="lemp-status"></div>
+        </div>
+
+        <div id="import-plu-area" class="import-area">
+            <i class="fas fa-file-shield"></i>
+            <p>Перетащите файл <strong style="color:#00b894">.plu</strong> сюда или нажмите</p>
+            <input type="file" id="plu-file" accept=".plu" style="display:none">
+            <div class="import-status" id="plu-status"></div>
+        </div>
+
+        <div id="import-result" style="display:none;">
+            <h3 style="color:#fff;font-size:1rem;margin-bottom:12px;">Расшифрованные пароли:</h3>
+            <div id="imported-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    'use strict';
+
+    const $ = id => document.getElementById(id);
+    const lengthSlider = $('length'), lengthValue = $('length-value');
+    const passwordField = $('password'), copyBtn = $('copy');
+    const genBtn = $('generate'), resetBtn = $('reset');
+    const strengthBar = $('strength-bar'), strengthText = $('strength-text'), crackTime = $('crack-time');
+    const toast = $('toast'), toastMsg = $('toast-msg');
+    const historyList = $('history-list'), historyClear = $('history-clear');
+    const upperCB = $('uppercase'), lowerCB = $('lowercase'), numbersCB = $('numbers'), symbolsCB = $('symbols');
+
+    let sessionTokens = null;
+    let history = [];
+    const MAX_HISTORY = 20;
+
+    // ── УТИЛИТЫ ──
+    function showToast(msg, isError) {
+        toastMsg.textContent = msg;
+        toast.className = 'toast show' + (isError ? ' error' : '');
+        setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime || 'application/octet-stream' });
+        // Пробуем через URL.createObjectURL (десктоп)
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        // Чистим
+        setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }, 1000);
+    }
+
+    function buf2hex(buf) { return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join(''); }
+    function hex2buf(hex) { const b = new Uint8Array(hex.length / 2); for (let i = 0; i < hex.length; i += 2) b[i / 2] = parseInt(hex.substr(i, 2), 16); return b; }
+
+    // ── ГЕНЕРАЦИЯ ──
+    function generatePassword() {
+        const len = parseInt(lengthSlider.value);
+        const useU = upperCB.checked, useL = lowerCB.checked, useN = numbersCB.checked, useS = symbolsCB.checked;
+        if (!useU && !useL && !useN && !useS) { passwordField.value = ''; updateStrength(''); return; }
+        let charset = '';
+        if (useU) charset += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        if (useL) charset += 'abcdefghijklmnopqrstuvwxyz';
+        if (useN) charset += '0123456789';
+        if (useS) charset += '!@#$%^&*()_+-=[]{}|;:,.<>?';
+        const arr = new Uint32Array(len);
+        crypto.getRandomValues(arr);
+        let pwd = '';
+        for (let i = 0; i < len; i++) pwd += charset[arr[i] % charset.length];
+        passwordField.value = pwd;
+        updateStrength(pwd);
+        addToHistory(pwd);
+    }
+
+    // ── НАДЁЖНОСТЬ ──
+    function updateStrength(pwd) {
+        if (!pwd) {
+            strengthBar.style.width = '0%'; strengthBar.style.background = '#ff6b6b';
+            strengthText.textContent = 'Надёжность: —'; crackTime.textContent = ''; return;
+        }
+        let score = 0;
+        score += Math.min(40, pwd.length * 2);
+        if (/[A-Z]/.test(pwd)) score += 10;
+        if (/[a-z]/.test(pwd)) score += 10;
+        if (/[0-9]/.test(pwd)) score += 10;
+        if (/[^A-Za-z0-9]/.test(pwd)) score += 15;
+        if (pwd.length >= 20) score += 15;
+        score = Math.min(100, score);
+        let color = score < 30 ? '#ff6b6b' : score < 50 ? '#ff9f43' : score < 70 ? '#ffc107' : score < 85 ? '#00b894' : '#00cec9';
+        strengthBar.style.width = score + '%';
+        strengthBar.style.background = `linear-gradient(90deg, ${color}88, ${color})`;
+        let label = score < 30 ? 'Очень слабая' : score < 50 ? 'Слабая' : score < 70 ? 'Средняя' : score < 85 ? 'Высокая' : 'Невозможная';
+        strengthText.textContent = `Надёжность: ${label} (${score}/100)`;
+        strengthText.style.color = color;
+        crackTime.textContent = estimateCrackTime(pwd);
+    }
+
+    function estimateCrackTime(pwd) {
+        let pool = 0;
+        if (/[a-z]/.test(pwd)) pool += 26;
+        if (/[A-Z]/.test(pwd)) pool += 26;
+        if (/[0-9]/.test(pwd)) pool += 10;
+        if (/[^A-Za-z0-9]/.test(pwd)) pool += 32;
+        if (pool === 0) return '';
+        const sec = Math.pow(pool, pwd.length) / 1e10 / 2;
+        if (sec < 1) return '⏱ Мгновенно';
+        if (sec < 60) return `⏱ ${Math.round(sec)} сек`;
+        if (sec < 3600) return `⏱ ${Math.round(sec/60)} мин`;
+        if (sec < 86400) return `⏱ ${Math.round(sec/3600)} ч`;
+        if (sec < 31536000) return `⏱ ${Math.round(sec/86400)} дн`;
+        if (sec < 31536000 * 1000) return `⏱ ${Math.round(sec/31536000)} лет`;
+        if (sec < 31536000 * 1e6) return `⏱ ${(sec/31536000/1000).toFixed(1)} тыс лет`;
+        if (sec < 31536000 * 1e9) return `⏱ ${(sec/31536000/1e6).toFixed(1)} млн лет`;
+        return `⏱ ${(sec/31536000/1e9).toFixed(1)} млрд лет`;
+    }
+
+    // ── ИСТОРИЯ ──
+    function addToHistory(pwd) {
+        if (history.length > 0 && history[0] === pwd) return;
+        history.unshift(pwd);
+        if (history.length > MAX_HISTORY) history.pop();
+        renderHistory();
+    }
+
+    function renderHistory() {
+        if (history.length === 0) { historyList.innerHTML = '<div class="history-empty">Пусто — сгенерируйте пароль</div>'; return; }
+        historyList.innerHTML = history.map((pwd, i) => `
+            <div class="history-item">
+                <span class="history-pwd">${escapeHtml(pwd)}</span>
+                <button class="history-copy" data-idx="${i}" title="Копировать"><i class="far fa-copy"></i></button>
+            </div>`).join('');
+    }
+
+    function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+    // ── ТОКЕНЫ ──
+    function generateTokens() {
+        const tokens = [];
+        for (let i = 0; i < 8; i++) {
+            const arr = new Uint8Array(53);
+            crypto.getRandomValues(arr);
+            tokens.push(btoa(String.fromCharCode(...arr)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'').substring(0, 70));
+        }
+        return tokens;
+    }
+
+    // ── ШИФРОВАНИЕ ──
+    // Токены перемешиваются в случайном порядке.
+    // Порядок (indices) сохраняется в .plu в открытом виде.
+    // Пароли защищены AES-GCM — без токенов не расшифровать.
+    // Злоумышленник видит порядок, но не сами токены.
+
+    async function deriveKey(tokenString) {
+        const encoder = new TextEncoder();
+        const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(tokenString), 'PBKDF2', false, ['deriveKey']);
+        return crypto.subtle.deriveKey(
+            { name: 'PBKDF2', salt: encoder.encode('plu-vault-salt-v1'), iterations: 100000, hash: 'SHA-256' },
+            keyMaterial,
+            { name: 'AES-GCM', length: 256 },
+            false,
+            ['encrypt', 'decrypt']
+        );
+    }
+
+    async function encryptPasswords(passwords, tokens) {
+        // Перемешиваем токены
+        const indices = [0,1,2,3,4,5,6,7];
+        for (let i = indices.length - 1; i > 0; i--) {
+            const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+            [indices[i], indices[j]] = [indices[j], indices[i]];
+        }
+        const shuffled = indices.map(i => tokens[i]);
+        const tokenString = shuffled.join('');
+        const key = await deriveKey(tokenString);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const encoder = new TextEncoder();
+        const plaintext = encoder.encode(JSON.stringify(passwords));
+        const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+        // Порядок токенов сохраняем в открытом виде — нужен для расшифровки
+        return { iv: buf2hex(iv), data: buf2hex(ciphertext), order: indices, version: 1 };
+    }
+
+    async function decryptPasswords(vault, tokens) {
+        // Восстанавливаем порядок токенов из vault.order
+        const ordered = vault.order.map(i => tokens[i]);
+        const tokenString = ordered.join('');
+        const key = await deriveKey(tokenString);
+        const iv = hex2buf(vault.iv);
+        const ciphertext = hex2buf(vault.data);
+        const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+        return JSON.parse(new TextDecoder().decode(plaintext));
+    }
+
+    // ── ЭКСПОРТ ──
+    $('btn-export').addEventListener('click', () => {
+        $('modal-export').classList.add('show');
+        $('export-step1').style.display = 'block';
+        $('export-step2').style.display = 'none';
+        $('export-custom').style.display = 'none';
+    });
+
+    $('gen-tokens-btn').addEventListener('click', () => {
+        sessionTokens = generateTokens();
+        showTokens(sessionTokens);
+        $('export-step1').style.display = 'none';
+        $('export-step2').style.display = 'block';
+    });
+
+    $('use-custom-tokens-btn').addEventListener('click', () => {
+        $('export-step1').style.display = 'none';
+        $('export-custom').style.display = 'block';
+    });
+
+    function showTokens(tokens) {
+        $('token-grid').innerHTML = tokens.map((t, i) => `
+            <div class="token-box">
+                <div class="token-label">Токен ${i + 1}</div>
+                <div class="token-value">${t}</div>
+            </div>`).join('');
+    }
+
+    $('download-lemp-btn').addEventListener('click', () => {
+        if (!sessionTokens) return;
+        downloadFile('vault.lemp', sessionTokens.map((t, i) => `TOKEN_${i+1}=${t}`).join('\n'), 'text/plain');
+        showToast('Файл .lemp скачан');
+    });
+
+    $('download-plu-btn').addEventListener('click', async () => {
+        if (!sessionTokens) { showToast('Сначала сгенерируйте токены', true); return; }
+        if (history.length === 0) { showToast('Нет паролей для экспорта', true); return; }
+        try {
+            const vault = await encryptPasswords(history, sessionTokens);
+            downloadFile('vault.plu', JSON.stringify(vault, null, 2), 'application/json');
+            showToast('Файл .plu скачан!');
+        } catch(e) { console.error(e); showToast('Ошибка шифрования: ' + e.message, true); }
+    });
+
+    $('encrypt-custom-btn').addEventListener('click', async () => {
+        const raw = $('custom-tokens-input').value.trim().split('\n').map(s => s.trim()).filter(Boolean);
+        if (raw.length !== 8) { showToast('Нужно ровно 8 токенов', true); return; }
+        if (raw.some(t => t.length !== 70)) { showToast('Каждый токен = 70 символов', true); return; }
+        if (history.length === 0) { showToast('Нет паролей для экспорта', true); return; }
+        try {
+            const vault = await encryptPasswords(history, raw);
+            downloadFile('vault.plu', JSON.stringify(vault, null, 2), 'application/json');
+            showToast('Файл .plu скачан!');
+        } catch(e) { console.error(e); showToast('Ошибка: ' + e.message, true); }
+    });
+
+    // ── ИМПОРТ ──
+    let importedTokens = null;
+
+    $('btn-import').addEventListener('click', () => {
+        $('modal-import').classList.add('show');
+        $('import-result').style.display = 'none';
+        $('lemp-status').textContent = '';
+        $('plu-status').textContent = '';
+        importedTokens = null;
+    });
+
+    setupDropZone('import-lemp-area', 'lemp-file', (content) => {
+        const lines = content.split('\n').map(s => s.trim()).filter(Boolean);
+        const tokens = lines.map(l => { const eq = l.indexOf('='); return eq > 0 ? l.substring(eq + 1) : l; });
+        if (tokens.length !== 8) { $('lemp-status').textContent = `Ожидалось 8, найдено ${tokens.length}`; $('lemp-status').className = 'import-status err'; return; }
+        importedTokens = tokens;
+        $('lemp-status').textContent = '✔ Токены загружены (8 шт)';
+        $('lemp-status').className = 'import-status ok';
+    });
+
+    setupDropZone('import-plu-area', 'plu-file', async (content) => {
+        if (!importedTokens) { $('plu-status').textContent = 'Сначала загрузите .lemp'; $('plu-status').className = 'import-status err'; return; }
+        try {
+            const vault = JSON.parse(content);
+            const passwords = await decryptPasswords(vault, importedTokens);
+            $('plu-status').textContent = `✔ Расшифровано: ${passwords.length} паролей`;
+            $('plu-status').className = 'import-status ok';
+            $('imported-list').innerHTML = passwords.map(p => `
+                <div class="history-item">
+                    <span class="history-pwd">${escapeHtml(p)}</span>
+                    <button class="history-copy" data-pwd="${escapeHtml(p)}"><i class="far fa-copy"></i>
+                </div>`).join('');
+            $('import-result').style.display = 'block';
+        } catch(e) { $('plu-status').textContent = 'Ошибка: неверные токены или файл'; $('plu-status').className = 'import-status err'; }
+    });
+
+    function setupDropZone(areaId, fileId, onContent) {
+        const area = $(areaId), fileInput = $(fileId);
+        area.addEventListener('click', () => fileInput.click());
+        area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('dragover'); });
+        area.addEventListener('dragleave', () => area.classList.remove('dragover'));
+        area.addEventListener('drop', (e) => { e.preventDefault(); area.classList.remove('dragover'); const f = e.dataTransfer.files[0]; if (f) readFile(f, onContent); });
+        fileInput.addEventListener('change', (e) => { const f = e.target.files[0]; if (f) readFile(f, onContent); });
+    }
+
+    function readFile(file, cb) { const r = new FileReader(); r.onload = () => cb(r.result); r.readAsText(file); }
+
+    // ── МОДАЛКИ ──
+    document.querySelectorAll('.modal-overlay').forEach(o => {
+        o.addEventListener('click', (e) => { if (e.target === o || e.target.hasAttribute('data-close')) o.classList.remove('show'); });
+    });
+
+    // ── КОПИРОВАНИЕ ──
+    copyBtn.addEventListener('click', () => {
+        if (!passwordField.value) return;
+        navigator.clipboard.writeText(passwordField.value).then(() => {
+            copyBtn.innerHTML = '<i class="fas fa-check"></i>';
+            copyBtn.style.background = 'linear-gradient(135deg,#00b894,#00cec9)';
+            showToast('Скопировано!');
+            setTimeout(() => { copyBtn.innerHTML = '<i class="far fa-copy"></i>'; copyBtn.style.background = 'linear-gradient(135deg,#6e8efb,#a777e3)'; }, 2000);
+        });
+    });
+
+    historyList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.history-copy');
+        if (btn && btn.dataset.idx !== undefined) { navigator.clipboard.writeText(history[btn.dataset.idx]); showToast('Скопировано'); }
+    });
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.history-copy');
+        if (btn && btn.dataset.pwd) { navigator.clipboard.writeText(btn.dataset.pwd); showToast('Скопировано'); }
+    });
+
+    // ── СБРОС ──
+    resetBtn.addEventListener('click', () => {
+        lengthSlider.value = 16; lengthValue.textContent = '16';
+        upperCB.checked = true; lowerCB.checked = true; numbersCB.checked = true; symbolsCB.checked = false;
+        generatePassword();
+    });
+
+    historyClear.addEventListener('click', () => { history = []; renderHistory(); showToast('История очищена'); });
+
+    // ── ИНИЦИАЛИЗАЦИЯ ──
+    lengthSlider.addEventListener('input', () => { lengthValue.textContent = lengthSlider.value; generatePassword(); });
+    [upperCB, lowerCB, numbersCB, symbolsCB].forEach(cb => cb.addEventListener('change', generatePassword));
+    genBtn.addEventListener('click', generatePassword);
+    generatePassword();
+
+})();
+</script>
+</body>
+</html>
